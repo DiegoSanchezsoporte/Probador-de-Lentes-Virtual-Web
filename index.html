@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OpticaVision | Probador Virtual de Lentes</title>
+    <meta name="description" content="Prueba lentes de sol y de receta virtualmente con tu cámara.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- React and Babel CDNs -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --bg-dark: #0f172a;
+            --bg-card: rgba(30, 41, 59, 0.7);
+            --text-main: #f8fafc;
+            --text-dim: #94a3b8;
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --accent: #ec4899;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            background-image:
+                radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(236, 72, 153, 0.15) 0px, transparent 50%);
+            color: var(--text-main);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 3rem;
+            animation: fadeInDown 0.8s ease-out;
+        }
+
+        header h1 {
+            font-size: 3rem;
+            font-weight: 700;
+            background: linear-gradient(to right, #818cf8, #ec4899);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+        }
+
+        header p {
+            color: var(--text-dim);
+            font-size: 1.1rem;
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 350px;
+            gap: 2rem;
+            align-items: start;
+        }
+
+        @media (max-width: 968px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Glassmorphism Card Style */
+        .card {
+            background: var(--bg-card);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 1.5rem;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Camera / Preview Area */
+        .preview-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 4/3;
+            background: #000;
+            border-radius: 20px;
+            overflow: hidden;
+            border: 2px solid var(--glass-border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #webcam-feed,
+        #captured-image {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        .glasses-overlay {
+            position: absolute;
+            cursor: move;
+            user-select: none;
+            touch-action: none;
+            z-index: 10;
+            filter: drop-shadow(0 10px 15px rgba(0, 0, 0, 0.5));
+            border: 1px dashed transparent;
+            transition: border 0.2s;
+        }
+
+        .glasses-overlay.active {
+            border: 1px dashed var(--primary);
+        }
+
+        .controls-overlay {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 1rem;
+            z-index: 20;
+        }
+
+        .btn {
+            padding: 0.8rem 1.5rem;
+            border-radius: 12px;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            font-size: 0.9rem;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(99, 102, 241, 0.4);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            backdrop-filter: blur(10px);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #dc2626;
+        }
+
+        /* Sidebar Style */
+        .sidebar h2 {
+            font-size: 1.5rem;
+            margin-bottom: 1.5rem;
+            color: var(--text-main);
+        }
+
+        .upload-zone {
+            border: 2px dashed var(--glass-border);
+            border-radius: 16px;
+            padding: 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 1.5rem;
+        }
+
+        .upload-zone:hover {
+            border-color: var(--primary);
+            background: rgba(99, 102, 241, 0.05);
+        }
+
+        .upload-zone i {
+            font-size: 2rem;
+            color: var(--primary);
+            margin-bottom: 1rem;
+        }
+
+        .glasses-list {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+            margin-top: 1rem;
+            max-height: 400px;
+            overflow-y: auto;
+            padding-right: 0.5rem;
+        }
+
+        .glasses-item {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 0.5rem;
+            border: 1px solid transparent;
+            cursor: pointer;
+            transition: all 0.2s;
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .glasses-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: var(--primary);
+        }
+
+        .glasses-item img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        .transform-controls {
+            margin-top: 2rem;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 1rem;
+            border-radius: 16px;
+        }
+
+        .transform-controls label {
+            display: block;
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            margin-bottom: 0.5rem;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            margin-bottom: 1rem;
+            accent-color: var(--primary);
+        }
+
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--glass-border);
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--text-dim);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .placeholder-text {
+            color: var(--text-dim);
+            text-align: center;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useRef, useEffect } = React;
+
+        const App = () => {
+            const [mode, setMode] = useState('camera'); // 'camera', 'preview'
+            const [capturedImage, setCapturedImage] = useState(null);
+            const [glasses, setGlasses] = useState([]);
+            const [selectedGlasses, setSelectedGlasses] = useState(null);
+
+            // Transform states
+            const [scale, setScale] = useState(1);
+            const [rotation, setRotation] = useState(0);
+            const [position, setPosition] = useState({ x: 100, y: 100 });
+
+            const videoRef = useRef(null);
+            const canvasRef = useRef(null);
+            const glassesRef = useRef(null);
+            const isDragging = useRef(false);
+            const dragStart = useRef({ x: 0, y: 0 });
+
+            // Initialize camera
+            useEffect(() => {
+                if (mode === 'camera') {
+                    startCamera();
+                }
+            }, [mode]);
+
+            const startCamera = async () => {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                    if (videoRef.current) {
+                        videoRef.current.srcObject = stream;
+                    }
+                } catch (err) {
+                    console.error("Error accessing camera:", err);
+                    alert("No se pudo acceder a la cámara. Por favor, asegúrate de dar los permisos necesarios.");
+                }
+            };
+
+            const takePhoto = () => {
+                const video = videoRef.current;
+                const canvas = document.createElement('canvas');
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(video, 0, 0);
+
+                const imageData = canvas.toDataURL('image/jpeg');
+                setCapturedImage(imageData);
+                setMode('preview');
+
+                // Stop camera stream
+                const stream = video.srcObject;
+                const tracks = stream.getTracks();
+                tracks.forEach(track => track.stop());
+            };
+
+            const saveLook = () => {
+                const canvas = document.createElement('canvas');
+                const video = videoRef.current;
+                const img = new Image();
+                img.src = capturedImage;
+
+                img.onload = () => {
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    const ctx = canvas.getContext('2d');
+
+                    // Draw background face
+                    ctx.drawImage(img, 0, 0);
+
+                    if (selectedGlasses) {
+                        const glassesImg = new Image();
+                        glassesImg.src = selectedGlasses.src;
+                        glassesImg.onload = () => {
+                            // Calculate relative position based on preview container size vs actual image size
+                            const preview = document.querySelector('.preview-container');
+                            const ratioX = img.width / preview.clientWidth;
+                            const ratioY = img.height / preview.clientHeight;
+
+                            const drawW = 200 * scale * ratioX;
+                            const drawH = (200 * (glassesImg.height / glassesImg.width)) * scale * ratioY;
+
+                            ctx.save();
+                            ctx.translate(position.x * ratioX + drawW / 2, position.y * ratioY + drawH / 2);
+                            ctx.rotate(rotation * Math.PI / 180);
+                            ctx.drawImage(glassesImg, -drawW / 2, -drawH / 2, drawW, drawH);
+                            ctx.restore();
+
+                            // Trigger download
+                            const link = document.createElement('a');
+                            link.download = `mi-look-optica-vision-${Date.now()}.jpg`;
+                            link.href = canvas.toDataURL('image/jpeg', 0.9);
+                            link.click();
+                        };
+                    }
+                };
+            };
+
+            const reset = () => {
+                setCapturedImage(null);
+                setMode('camera');
+                setSelectedGlasses(null);
+            };
+
+            const handleFileUpload = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        const newGlasses = {
+                            id: Date.now(),
+                            src: event.target.result,
+                            name: file.name
+                        };
+                        setGlasses([...glasses, newGlasses]);
+                        setSelectedGlasses(newGlasses);
+                    }
+                    reader.readAsDataURL(file);
+                }
+            };
+
+            const handleMouseDown = (e) => {
+                if (!selectedGlasses) return;
+                isDragging.current = true;
+                const clientX = e.clientX || e.touches[0].clientX;
+                const clientY = e.clientY || e.touches[0].clientY;
+                dragStart.current = {
+                    x: clientX - position.x,
+                    y: clientY - position.y
+                };
+            };
+
+            const handleMouseMove = (e) => {
+                if (!isDragging.current) return;
+                const clientX = e.clientX || (e.touches && e.touches[0].clientX);
+                const clientY = e.clientY || (e.touches && e.touches[0].clientY);
+                setPosition({
+                    x: clientX - dragStart.current.x,
+                    y: clientY - dragStart.current.y
+                });
+            };
+
+            const handleMouseUp = () => {
+                isDragging.current = false;
+            };
+
+            useEffect(() => {
+                const handleGlobalMove = (e) => handleMouseMove(e);
+                const handleGlobalUp = () => handleMouseUp();
+
+                window.addEventListener('mousemove', handleGlobalMove);
+                window.addEventListener('mouseup', handleGlobalUp);
+                window.addEventListener('touchmove', handleGlobalMove);
+                window.addEventListener('touchend', handleGlobalUp);
+
+                return () => {
+                    window.removeEventListener('mousemove', handleGlobalMove);
+                    window.removeEventListener('mouseup', handleGlobalUp);
+                    window.removeEventListener('touchmove', handleGlobalMove);
+                    window.removeEventListener('touchend', handleGlobalUp);
+                };
+            }, [position]);
+
+            return (
+                <div className="container">
+                    <header>
+                        <h1>OpticaVision</h1>
+                        <p>Tu estilo, proyectado en tu mirada.</p>
+                    </header>
+
+                    <div className="main-grid">
+                        <div className="card">
+                            <div className="preview-container"
+                                onMouseMove={handleMouseMove}
+                                onTouchMove={handleMouseMove}>
+                                {mode === 'camera' ? (
+                                    <video id="webcam-feed" ref={videoRef} autoPlay playsInline muted></video>
+                                ) : (
+                                    <img id="captured-image" src={capturedImage} alt="Cara capturada" />
+                                )}
+
+                                {selectedGlasses && (
+                                    <img
+                                        src={selectedGlasses.src}
+                                        className={`glasses-overlay ${isDragging.current ? 'active' : ''}`}
+                                        style={{
+                                            left: `${position.x}px`,
+                                            top: `${position.y}px`,
+                                            transform: `rotate(${rotation}deg) scale(${scale})`,
+                                            width: '200px'
+                                        }}
+                                        onMouseDown={handleMouseDown}
+                                        onTouchStart={handleMouseDown}
+                                        alt="Lentes"
+                                    />
+                                )}
+
+                                <div className="controls-overlay">
+                                    {mode === 'camera' ? (
+                                        <button className="btn btn-primary" onClick={takePhoto}>
+                                            <i className="fas fa-camera"></i> Tomar Foto
+                                        </button>
+                                    ) : (
+                                        <>
+                                            <button className="btn btn-secondary" onClick={reset}>
+                                                <i className="fas fa-redo"></i> Repetir Foto
+                                            </button>
+                                            <button className="btn btn-primary" onClick={saveLook}>
+                                                <i className="fas fa-download"></i> Guardar Look
+                                            </button>
+                                        </>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="sidebar">
+                            <div className="card">
+                                <h2>Mis Lentes</h2>
+
+                                <label className="upload-zone">
+                                    <i className="fas fa-cloud-upload-alt"></i>
+                                    <p>Subir foto de lente (JPG/PNG)</p>
+                                    <input type="file" className="hidden" accept="image/*" onChange={handleFileUpload} />
+                                </label>
+
+                                {glasses.length > 0 ? (
+                                    <div className="glasses-list">
+                                        {glasses.map(g => (
+                                            <div
+                                                key={g.id}
+                                                className={`glasses-item ${selectedGlasses?.id === g.id ? 'active' : ''}`}
+                                                onClick={() => setSelectedGlasses(g)}
+                                            >
+                                                <img src={g.src} alt={g.name} />
+                                            </div>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <p className="placeholder-text">Sube una imagen de tus lentes preferidos para empezar.</p>
+                                )}
+
+                                {selectedGlasses && (
+                                    <div className="transform-controls">
+                                        <label>Tamaño</label>
+                                        <input
+                                            type="range"
+                                            min="0.2"
+                                            max="3"
+                                            step="0.1"
+                                            value={scale}
+                                            onChange={(e) => setScale(parseFloat(e.target.value))}
+                                        />
+
+                                        <label>Rotación</label>
+                                        <input
+                                            type="range"
+                                            min="-180"
+                                            max="180"
+                                            value={rotation}
+                                            onChange={(e) => setRotation(parseInt(e.target.value))}
+                                        />
+
+                                        <p style={{ fontSize: '0.75rem', color: 'var(--text-dim)', textAlign: 'center' }}>
+                                            <i className="fas fa-mouse-pointer"></i> Arrastra los lentes para posicionarlos
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>
